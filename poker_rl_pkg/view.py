@@ -1,5 +1,8 @@
-"""View: what one player can see at the table."""
-SUITS = ["clubs", "diamonds", "hearts", "spades"]
+"""Section 6. View: what one player can see; shared by the training table and the live bot.
+
+Code copied verbatim from main.ipynb (cell-12).
+"""
+from .constants import SUITS, PHASE_TO_STREET
 
 
 class View:
@@ -13,7 +16,7 @@ class View:
 
 def view_from_state(state, my_id):
     """Convert a server `state` payload into a View for player `my_id`."""
-    dealt = [p for p in state["players"] if p["hole_cards"]]
+    dealt = [p for p in state["players"] if p["hole_cards"]]       # join order == seat order
     ids = [p["id"] for p in dealt]
     me = ids.index(my_id)
 
@@ -28,10 +31,10 @@ def view_from_state(state, my_id):
         sb=idx(state.get("small_blind_player")), bb=idx(state.get("big_blind_player")),
         hole=[card(c) for c in dealt[me]["hole_cards"]],
         board=[card(c) for c in state["community_cards"]],
-        street={"PREFLOP": 0, "FLOP": 1, "TURN": 2, "RIVER": 3}.get(state["phase"], 4),
+        street=PHASE_TO_STREET[state["phase"]],
         pot=state["pot"], current_bet=state["current_bet"], min_raise=state["minimum_raise"],
         start_stack=state["starting_stack"], big_blind=state["big_blind"],
         stack=[p["stack"] for p in dealt], bet=[p["bet"] for p in dealt],
-        folded=[p["folded"] for p in dealt], allin=[p.get("all_in", False) for p in dealt],
+        folded=[p["folded"] for p in dealt], allin=[p["all_in"] for p in dealt],
         can_raise=None,   # the live bot fills this in with BaseBot.can_raise()
     )

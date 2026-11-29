@@ -1,49 +1,40 @@
-"""Policy network: MLP that maps observations to action logits + value."""
+"""Section 10. Network (made by Parker): shared body, policy head `pi` and value head `v`.
+
+Code copied verbatim from main.ipynb (cell-20).
+"""
 import torch
 import torch.nn as nn
-from . import OBS_VERSION
+
+from .constants import OBS_VERSION, NUM_ACTIONS
+from .encode import obs_dim
 
 
 class PolicyNet(nn.Module):
-    def __init__(self, obs_dim, hidden=512):
+    def __init__(self, in_dim, hidden):
         super().__init__()
-        self.obs_dim = obs_dim
-        self.hidden = hidden
-        self.trunk = nn.Sequential(
-            nn.Linear(obs_dim, hidden),
-            nn.ReLU(),
-            nn.LayerNorm(hidden),
-            nn.Linear(hidden, hidden),
-            nn.ReLU(),
-            nn.LayerNorm(hidden),
+        self.body = nn.Sequential(
+            nn.Linear(in_dim, hidden), nn.LayerNorm(hidden), nn.GELU(),
+            nn.Linear(hidden, hidden), nn.LayerNorm(hidden), nn.GELU(),
+            nn.Linear(hidden, hidden // 2), nn.LayerNorm(hidden // 2), nn.GELU(),
         )
-        self.policy_head = nn.Linear(hidden, 6)  # fold, call, r0.5p, r1p, r2p, allin
-        self.value_head = nn.Linear(hidden, 1)
+        self.pi = nn.Linear(hidden // 2, NUM_ACTIONS)
+        self.v = nn.Linear(hidden // 2, 1)
 
-    def forward(self, obs, mask=None):
-        h = self.trunk(obs)
-        logits = self.policy_head(h)
-        value = self.value_head(h).squeeze(-1)
-        if mask is not None:
-            logits = logits + (mask - 1.0) * 1e9  # illegal actions get huge negative logit
-        return logits, value
+    def forward(self, x, mask):
+        h = self.body(x)
+        logits = self.pi(h).masked_fill(~mask, -1e9)
+        return logits, self.v(h).squeeze(-1)
 
 
 def save_policy(net, path, hidden):
-    """Save the policy network for deployment."""
-    torch.save({
-        "version": OBS_VERSION,
-        "obs_dim": net.obs_dim,
-        "hidden": hidden,
-        "state_dict": net.state_dict(),
-    }, path)
+    torch.save({"version": OBS_VERSION, "obs_dim": obs_dim(), "hidden": hidden,
+                "state_dict": {k: v.detach().cpu() for k, v in net.state_dict().items()}}, path)
 
 
 def load_policy(path, device="cpu"):
-    """Load a saved policy network."""
     d = torch.load(path, map_location=device, weights_only=False)
     if not isinstance(d, dict) or d.get("version") != OBS_VERSION:
-        raise ValueError(f"{path} was not saved by this version ({OBS_VERSION}); retrain.")
+        raise ValueError(f"{path} was not saved by this version of the notebook ({OBS_VERSION}); retrain.")
     net = PolicyNet(d["obs_dim"], d["hidden"]).to(device)
     net.load_state_dict(d["state_dict"])
     net.eval()

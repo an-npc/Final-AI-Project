@@ -5,8 +5,9 @@ Start the server first (or use supervise_poker.sh, which starts everything):
 Then from the project folder:
     python run_rl_bot.py --id rl-1 --name "RL Bot 1"
 
---reload-minutes re-reads poker_rl/policy_latest.pt while seated, so a running
-bot picks up the trainer's checkpoints without leaving its seat.
+By default it plays poker_rl/policy_best.pt, the best policy found so far (see poker_rl/README.md).
+Pass --policy poker_rl/policy_latest.pt to follow the trainer instead: --reload-minutes re-reads the
+policy file while seated, so a running bot picks up new checkpoints without leaving its seat.
 """
 import argparse
 import asyncio
@@ -25,11 +26,13 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--id", default="group-1-rl", help="stable player_id")
 parser.add_argument("--name", default="Group 1 RL Bot", help="name shown at the table")
 parser.add_argument("--url", default="ws://localhost:8000/ws")
+parser.add_argument("--policy", default=os.path.join(CFG.save_dir, "policy_best.pt"),
+                    help="policy file to play (poker_rl/policy_latest.pt follows the trainer)")
 parser.add_argument("--reload-minutes", type=float, default=30.0,
                     help="re-read the policy file this often (0 = never)")
 args = parser.parse_args()
 
-POLICY_PATH = os.path.join(CFG.save_dir, "policy_latest.pt")
+POLICY_PATH = args.policy
 net = load_policy(POLICY_PATH)
 print(f"loaded policy on {next(net.parameters()).device}")
 
