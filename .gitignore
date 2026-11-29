@@ -8,3 +8,5 @@ __pycache__/
 
 # Equity run output (machine dependent)
 models/equity/equity_results.json
+poker_rl/*.log
+poker_rl/log.csv
