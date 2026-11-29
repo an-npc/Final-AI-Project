@@ -1,0 +1,60 @@
+"""Play the trained RL policy on the poker server (extracted from main.ipynb cell 16).
+
+Start the server first (or use supervise_poker.sh, which starts everything):
+    cd ai-poker-server-master && python -m uvicorn app.server:app --port 8000
+Then from the project folder:
+    python run_rl_bot.py --id rl-1 --name "RL Bot 1"
+
+--reload-minutes re-reads poker_rl/policy_latest.pt while seated, so a running
+bot picks up the trainer's checkpoints without leaving its seat.
+"""
+import argparse
+import asyncio
+import os
+import time
+
+import rl_bot
+from rl_bot import CFG, RLBot, load_policy
+from run_bot import play
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--id", default="group-1-rl", help="stable player_id")
+parser.add_argument("--name", default="Group 1 RL Bot", help="name shown at the table")
+parser.add_argument("--url", default="ws://localhost:8000/ws")
+parser.add_argument("--reload-minutes", type=float, default=30.0,
+                    help="re-read the policy file this often (0 = never)")
+args = parser.parse_args()
+
+POLICY_PATH = os.path.join(CFG.save_dir, "policy_latest.pt")
+net = load_policy(POLICY_PATH)
+print(f"loaded policy on {next(net.parameters()).device}")
+
+
+async def hot_reload():
+    """Pull in the trainer's newest checkpoint. Safe: RLBot.choose_action is
+    synchronous, so a reload can never land mid-inference in the event loop."""
+    seen = os.path.getmtime(POLICY_PATH)
+    while True:
+        await asyncio.sleep(args.reload_minutes * 60)
+        try:
+            if os.path.getmtime(POLICY_PATH) > seen:
+                net.load_state_dict(load_policy(POLICY_PATH).state_dict())
+                seen = time.time()
+                print("policy reloaded from", POLICY_PATH)
+        except Exception as e:
+            print("policy reload failed:", e)
+
+
+async def main():
+    if args.reload_minutes > 0:
+        asyncio.create_task(hot_reload())
+    while True:  # survive server restarts; the watchdog restarts the group anyway
+        try:
+            await play(RLBot(net), args.id, args.name, args.url)
+        except Exception as e:
+            print(f"disconnected ({e}); retrying in 5s")
+            await asyncio.sleep(5)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
