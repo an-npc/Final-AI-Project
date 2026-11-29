@@ -8,8 +8,11 @@ Resumes automatically from poker_rl/checkpoint.pt; safe to kill/restart
 """
 import argparse
 
-import rl_bot  # noqa: F401  (runs the self-test on import)
-from rl_bot import CFG, Trainer
+from poker_rl_pkg import self_test
+self_test()
+
+from poker_rl_pkg.config import CFG
+from poker_rl_pkg.trainer import Trainer
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--hours", type=float, default=168.0, help="training budget in hours")

@@ -13,8 +13,12 @@ import asyncio
 import os
 import time
 
-import rl_bot
-from rl_bot import CFG, RLBot, load_policy
+from poker_rl_pkg import self_test
+self_test()
+
+from poker_rl_pkg.config import CFG
+from poker_rl_pkg.network import load_policy
+from poker_rl_pkg.bot import RLBot
 from run_bot import play
 
 parser = argparse.ArgumentParser()
