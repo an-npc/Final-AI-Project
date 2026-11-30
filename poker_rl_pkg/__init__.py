@@ -18,11 +18,13 @@ loads and plays the same way through this package. If you change one, change the
   12 Trainer               trainer.py
   13 Live bot              bot.py
   14 Self-test             selftest.py   (the notebook runs it on import; here call self_test())
+  (not in the notebook)    bluff.py      bluffing layer on top of the trained policy (run_rl_bot.py --bluff)
 
 Credits:
   - Parker: the original RL script (rl branch): policy network, live bot, half of the trainer, self-test
   - AI-generated (Claude Code): splitting the script into the notebook and this package, the equity
-    inputs, adapting the live bot to BaseBot / run_bot.py, the RLBot checks in the self-test
+    inputs, adapting the live bot to BaseBot / run_bot.py, the RLBot checks in the self-test,
+    the bluffing layer (bluff.py)
   - Team code used: Colton's equity tables (models/equity/), BaseBot and run_bot.py (models/bot/)
 """
 import os as _os
@@ -47,3 +49,4 @@ from .baselines import random_bot, calling_station
 from .trainer import Trainer
 from .bot import RLBot
 from .selftest import self_test
+from .bluff import BluffConfig, BluffingRLBot
